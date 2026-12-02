@@ -8,6 +8,8 @@ import (
 	"strings"
 )
 
+// ================= GLOBALS =================
+
 // make a hard association between a
 // specific rune and a specific index
 var runes = []rune{'r', 'o', 'y', 'g', 'b', 'v'}
@@ -20,7 +22,7 @@ var indicies = map[rune]int{
 	'v': 5,
 }
 
-// MAIN
+// ================= MAIN =================
 func main() {
 	// Slurp up the input file
 	inputFileContents, err := os.ReadFile("input")
@@ -44,7 +46,10 @@ func main() {
 	fmt.Printf("Part 2 answer: %d\n", part2Answer)
 }
 
+// ================= HELPER FUNCTIONS =================
+
 // procesInput takes the entire bytestring from the file
+// and transforms it into a datastructure suitable for processing
 func processInput(fileInput []byte) ([]rune, error) {
 	normalizedInput := []rune{}
 
@@ -91,6 +96,7 @@ func getDistance(currentIndex int, newIndex int) int {
 	return distance
 }
 
+// ================= PART 1 =================
 func part1(input []rune) int {
 	currentIndex := 0
 	totalDistance := 0
@@ -104,12 +110,14 @@ func part1(input []rune) int {
 	return totalDistance
 }
 
+// ================= PART 2 =================
 func part2(input []rune) int {
 	currentIndex := 0
 	newIndex := 0
 	totalDistance := 0
 
 	// count each rune in the input string
+	// to formulate the set of 'runes to be used'
 	counts := getCounts(input)
 
 	for x := 0; x < len(input); x++ {
@@ -126,7 +134,7 @@ func part2(input []rune) int {
 			}
 		}
 
-		// once we've found an unused rune that gives us the most
+		// once we've found an unused rune that gives us maximum
 		// distance, add that distance to the total and then
 		// decrement the count of that rune to indicate that it has
 		// been 'used'
