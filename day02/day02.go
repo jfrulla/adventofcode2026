@@ -10,9 +10,11 @@ import (
 
 // ================= GLOBALS =================
 
-// make a hard association between a
-// specific rune and a specific index
+// Make a hard association between a
+// specific rune and a specific index.
 var runes = []rune{'r', 'o', 'y', 'g', 'b', 'v'}
+
+// Both ways.
 var indicies = map[rune]int{
 	'r': 0,
 	'o': 1,
