@@ -2,7 +2,7 @@
 
 None of this is AI, nor is it overly influenced by anything other than verifying "idiomatic" ways of formulating the logic via GoByExample (in most cases). This is a real attempt to do this straight-off-the-dome, or with a few suggestions from friends and colleagues.
 
-To compile and run, simply install golang 1.23.5+, cd to one of the individual day directories and run
+To compile and run, simply install golang 1.26.10+, cd to one of the individual day directories and run
 
 ```
 go build
