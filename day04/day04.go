@@ -9,6 +9,8 @@ import (
 )
 
 // ================= GLOBALS =================
+
+// The colors to try for a '?' instruction.
 var colors = []rune{'r', 'o', 'y', 'g', 'b', 'v'}
 
 // ================= MAIN =================
@@ -37,8 +39,7 @@ func main() {
 
 // ================= HELPER FUNCTIONS =================
 
-// procesInput takes the entire bytestring from the file
-// and transforms it into a datastructure suitable for processing
+// processInput makes one barcode (slice of runes) from each line.
 func processInput(fileInput []byte) ([][]rune, error) {
 	var input = [][]rune{}
 
@@ -51,24 +52,65 @@ func processInput(fileInput []byte) ([][]rune, error) {
 			continue
 		}
 
-		// convert each line to a slice of runes then
-		// append that slice of runes as a row in the forest grid
 		input = append(input, []rune(line))
 
 	}
 	return input, nil
 }
 
+// checkValidInstructions returns true if the repeated instructions
+// produce the barcode.
+func checkValidInstructions(instructions []rune, barcode []rune) bool {
+	if len(instructions) < 1 {
+		return false
+	}
+
+	// j is the instruction position. It wraps to 0 to repeat.
+	j := 0
+	for _, cell := range barcode {
+
+		// A '?' in the barcode matches any color.
+		if cell != '?' {
+
+			// A '?' in the instructions is replaced by each color in turn.
+			// and then re-checked against the barcode (recursively)
+			if instructions[j] == '?' {
+				for _, color := range colors {
+					candidateInstructions := slices.Clone(instructions)
+					candidateInstructions[j] = color
+					if checkValidInstructions(candidateInstructions, barcode) {
+						return true
+					}
+				}
+				return false
+			} else if instructions[j] != cell {
+				return false
+			}
+		}
+
+		// increment the instruction index
+		j++
+
+		// wrap back to 0 if the instruction index is out of bounds
+		if j == len(instructions) {
+			j = 0
+		}
+	}
+	return true
+}
+
 // ================= PART 1 =================
+
+// part1 sums the shortest instruction length for each barcode.
 func part1(input [][]rune) int {
 	totalInstructions := 0
 
 	for _, row := range input {
+		// The first N cells are the only candidate of length N
 		for cellIdx, _ := range row {
 			instructions := slices.Clone(row[:cellIdx+1])
-			check := checkValidInstructions(instructions, row)
-			if len(check) > 0 {
-				totalInstructions += len(check)
+			if checkValidInstructions(instructions, row) {
+				totalInstructions += len(instructions)
 				break
 			}
 		}
@@ -77,36 +119,9 @@ func part1(input [][]rune) int {
 	return totalInstructions
 }
 
-func checkValidInstructions(instructions []rune, barcode []rune) []rune {
-	if len(instructions) < 1 {
-		return []rune{}
-	}
-	j := 0
-	for _, cell := range barcode {
-		if cell != '?' {
-			if instructions[j] == '?' {
-				for _, color := range colors {
-					candidateInstructions := slices.Clone(instructions)
-					candidateInstructions[j] = color
-					check := checkValidInstructions(candidateInstructions, barcode)
-					if len(check) > 0 {
-						return check
-					}
-				}
-				return []rune{}
-			} else if instructions[j] != cell {
-				return []rune{}
-			}
-		}
-		j++
-		if j == len(instructions) {
-			j = 0
-		}
-	}
-	return instructions
-}
-
 // ================= PART 2 =================
+
+// part2 joins all lines into one barcode, then does the part 1 search.
 func part2(input [][]rune) int {
 	totalInstructions := 0
 	totalCode := []rune{}
@@ -119,9 +134,8 @@ func part2(input [][]rune) int {
 
 	for idx, _ := range totalCode {
 		instructions := slices.Clone(totalCode[:idx+1])
-		check := checkValidInstructions(instructions, totalCode)
-		if len(check) > 0 {
-			totalInstructions += len(check)
+		if checkValidInstructions(instructions, totalCode) {
+			totalInstructions += len(instructions)
 			break
 		}
 	}
