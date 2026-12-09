@@ -9,31 +9,37 @@ import (
 )
 
 // ================= GLOBALS =================
+// OpType identifies one kind of microwave button.
 type OpType int
 
 const (
-	OpSimple OpType = iota
-	OpMultiply
-	OpDivide
-	OpReplace
-	OpOctal
-	OpBksp
+	OpSimple   OpType = iota // [A]: append digit A to the display.
+	OpMultiply               // [*A]: multiply the display by A.
+	OpDivide                 // [/A]: divide the display by A, rounded down.
+	OpReplace                // [A->B]: replace each digit A with B.
+	OpOctal                  // [oct]: show the display in octal.
+	OpBksp                   // [bksp]: remove the rightmost digit.
 )
 
 // ================= STRUCTS & METHODS =================
 
+// op is one parsed button. Only OpReplace uses secondOp.
 type op struct {
-	opType   OpType
-	firstOp  int
-	secondOp int
+	opType   OpType // The kind of button.
+	firstOp  int    // A in the button label, if present.
+	secondOp int    // B in the button label, if present.
 }
 
+// Operate applies the button to display and returns the new value.
+// It returns an error if the result does not parse as an integer,
+// or if the button type is unknown.
 func (o op) Operate(display int) (int, error) {
 	switch o.opType {
 	case OpSimple:
 		if display == 0 {
 			return o.firstOp, nil
 		} else {
+			// Join the two numbers as text.
 			catVal := strconv.Itoa(display) + strconv.Itoa(o.firstOp)
 			retVal, err := strconv.Atoi(catVal)
 			if err != nil {
@@ -49,6 +55,7 @@ func (o op) Operate(display int) (int, error) {
 		strDisplay := []rune(strconv.Itoa(display))
 		strFirstOp := strconv.Itoa(o.firstOp)
 		strSecOp := strconv.Itoa(o.secondOp)
+		// Replace each digit that is equal to firstOp with secondOp.
 		for idx, char := range strDisplay {
 			if strFirstOp == string(char) {
 				strDisplay[idx] = []rune(strSecOp)[0]
@@ -60,6 +67,7 @@ func (o op) Operate(display int) (int, error) {
 		}
 		return retVal, nil
 	case OpOctal:
+		// Write the value in octal, then read the digits as decimal.
 		octal := strconv.FormatInt(int64(display), 8)
 		retVal, err := strconv.Atoi(octal)
 		if err != nil {
@@ -68,6 +76,7 @@ func (o op) Operate(display int) (int, error) {
 		return retVal, nil
 	case OpBksp:
 		strDisplay := []rune(strconv.Itoa(display))
+		// Remove the last digit. An empty display becomes 0.
 		newDisplay := strDisplay[:len(strDisplay)-1]
 		if len(newDisplay) < 1 {
 			newDisplay = []rune{'0'}
@@ -82,6 +91,7 @@ func (o op) Operate(display int) (int, error) {
 }
 
 // ================= MAIN =================
+// main reads the test and real inputs, then prints the answers for both parts.
 func main() {
 	// Slurp up the test input
 	testInputFileContents, err := os.ReadFile("testinput")
@@ -145,6 +155,7 @@ func main() {
 
 // ================= HELPER FUNCTIONS =================
 
+// processInput parses each button label in the file into an op.
 func processInput(fileInput []byte) ([]op, error) {
 	var input = []op{}
 	var err error
@@ -162,7 +173,9 @@ func processInput(fileInput []byte) ([]op, error) {
 
 		for _, operation := range operations {
 			var newOp = op{}
+			// Remove the square brackets.
 			strippedOp := operation[1 : len(operation)-1]
+			// Identify the button by its text. All operands are one digit.
 			if strippedOp == "bksp" {
 				newOp.opType = OpBksp
 			} else if strippedOp == "oct" {
@@ -180,6 +193,7 @@ func processInput(fileInput []byte) ([]op, error) {
 					return nil, fmt.Errorf("error parsing operation %q: %v", operation, err)
 				}
 			} else if len(strippedOp) == 4 {
+				// Four characters is the A->B button.
 				newOp.opType = OpReplace
 				newOp.firstOp, err = strconv.Atoi(string(strippedOp[0]))
 				if err != nil {
@@ -204,6 +218,7 @@ func processInput(fileInput []byte) ([]op, error) {
 	return input, nil
 }
 
+// getAllPossibleCombos returns each sequence of one to three button indexes.
 func getAllPossibleCombos(length int) [][]int {
 	combos := [][]int{}
 	for i := 0; i < length; i++ {
@@ -218,6 +233,7 @@ func getAllPossibleCombos(length int) [][]int {
 	return combos
 }
 
+// evalCombo presses the buttons at the given indexes in order, from a display of 0.
 func evalCombo(input []op, combo []int) (int, error) {
 	var display = 0
 	var err error
@@ -230,6 +246,7 @@ func evalCombo(input []op, combo []int) (int, error) {
 	return display, nil
 }
 
+// evalAllCombos collects each display value that the buttons can reach from display.
 func evalAllCombos(input []op, display int, displays []int) ([]int, error) {
 	var err error
 	var result int
@@ -239,9 +256,11 @@ func evalAllCombos(input []op, display int, displays []int) ([]int, error) {
 			return nil, fmt.Errorf("error operating on display %q with operator %q: %v", display, operation, err)
 		}
 		displayStr := strconv.Itoa(result)
+		// Ignore values with more than four digits.
 		if len(displayStr) > 4 {
 			continue
 		}
+		// Explore each new value only once.
 		if !slices.Contains(displays, result) {
 			displays = append(displays, result)
 			displays, err = evalAllCombos(input, result, displays)
@@ -255,6 +274,7 @@ func evalAllCombos(input []op, display int, displays []int) ([]int, error) {
 
 // ================= PART 1 =================
 
+// part1 sums each distinct value reachable in at most three button presses.
 func part1(input []op) (int, error) {
 	combos := getAllPossibleCombos(len(input))
 	resultSlice := []int{}
@@ -264,6 +284,7 @@ func part1(input []op) (int, error) {
 		if err != nil {
 			return 0, fmt.Errorf("error evaluating combo %q: %v", combo, err)
 		}
+		// Count each distinct value once.
 		if !slices.Contains(resultSlice, result) {
 			resultSlice = append(resultSlice, result)
 			retVal += result
@@ -275,6 +296,7 @@ func part1(input []op) (int, error) {
 
 // ================= PART 2 =================
 
+// part2 sums each distinct value reachable with any number of button presses.
 func part2(input []op) (int, error) {
 	displays, err := evalAllCombos(input, 0, []int{})
 	retVal := 0
