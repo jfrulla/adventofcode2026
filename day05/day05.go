@@ -126,8 +126,20 @@ func main() {
 	}
 	fmt.Printf("Part 1 answer: %d\n", part1Answer)
 
+	// get the answer for part 2 test input
+	part2TestAnswer, err := part2(testInput)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Printf("Part 2 test answer: %d\n", part2TestAnswer)
+
 	// get the answer for part 2
-	part2Answer := part2(input)
+	part2Answer, err := part2(input)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
 	fmt.Printf("Part 2 answer: %d\n", part2Answer)
 }
 
@@ -218,6 +230,29 @@ func evalCombo(input []op, combo []int) (int, error) {
 	return display, nil
 }
 
+func evalAllCombos(input []op, display int, displays []int) ([]int, error) {
+	var err error
+	var result int
+	for _, operation := range input {
+		result, err = operation.Operate(display)
+		if err != nil {
+			return nil, fmt.Errorf("error operating on display %q with operator %q: %v", display, operation, err)
+		}
+		displayStr := strconv.Itoa(result)
+		if len(displayStr) > 4 {
+			continue
+		}
+		if !slices.Contains(displays, result) {
+			displays = append(displays, result)
+			displays, err = evalAllCombos(input, result, displays)
+			if err != nil {
+				return nil, fmt.Errorf("error operating on display %q with operator %q: %v", display, operation, err)
+			}
+		}
+	}
+	return displays, nil
+}
+
 // ================= PART 1 =================
 
 func part1(input []op) (int, error) {
@@ -240,6 +275,14 @@ func part1(input []op) (int, error) {
 
 // ================= PART 2 =================
 
-func part2(input []op) int {
-	return 0
+func part2(input []op) (int, error) {
+	displays, err := evalAllCombos(input, 0, []int{})
+	retVal := 0
+	if err != nil {
+		return 0, fmt.Errorf("error evaluating all combos: %v", err)
+	}
+	for _, display := range displays {
+		retVal += display
+	}
+	return retVal, nil
 }
