@@ -232,6 +232,23 @@ func rotateGrid(inputGrid [][]int) [][]int {
 	return newGrid
 }
 
+// this stupid problem uses relative offsets
+// for grid indicies
+func checkCorrectGridPosition(grid [][]int) (bool, int, int) {
+	for i, row := range grid {
+		for j, _ := range row {
+			if grid[i][j] == 1 {
+				if (i+29-47) > 0 && (i+56-47) < len(grid) && (j+59-30) < len(row) {
+					if grid[i+29-47][j+59-30] == 2 && grid[i+56-47][j+35-30] == 3 {
+						return true, i, j
+					}
+				}
+			}
+		}
+	}
+	return false, 0, 0
+}
+
 // ================= PART 1 =================
 
 // part1 takes the input and uses it to return the part1 answer.
@@ -251,10 +268,14 @@ func part2(input [][]int) (int, int, error) {
 	found := false
 	retCol := 0
 	retRow := 0
+	xOffset := 0
+	yOffset := 0
+
+	// rotate and check, rotate and check
 	for x := 0; x < 4; x++ {
 		// check if our indicies are correct
-		if grid[30][47] == 1 && grid[59][29] == 2 && grid[35][56] == 3 {
-			found = true
+		found, xOffset, yOffset = checkCorrectGridPosition(grid)
+		if found {
 			break
 		} else {
 			grid = rotateGrid(grid)
@@ -262,11 +283,13 @@ func part2(input [][]int) (int, int, error) {
 	}
 
 	if !found {
+		// flip it
 		grid = flipGrid(grid)
+
+		// rotate and check, rotate and check
 		for x := 0; x < 4; x++ {
-			// check if our indicies are correct
-			if grid[30][47] == 1 && grid[59][29] == 2 && grid[35][56] == 3 {
-				found = true
+			found, xOffset, yOffset = checkCorrectGridPosition(grid)
+			if found {
 				break
 			} else {
 				grid = rotateGrid(grid)
@@ -278,12 +301,12 @@ func part2(input [][]int) (int, int, error) {
 		for i, row := range grid {
 			for j, _ := range row {
 				if grid[i][j] == 2026 {
-					retCol = i
-					retRow = j
+					retCol = i + (47 - xOffset)
+					retRow = j + (30 - yOffset)
 				}
 			}
 		}
 	}
 
-	return retRow, retCol, nil
+	return retCol, retRow, nil
 }
