@@ -62,21 +62,13 @@ func main() {
 	}
 	fmt.Printf("Part 1 answer: %d\n", part1Answer)
 
-	// get the answer for part 2 test input
-	part2TestAnswer, err := part2(testInput)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
-	}
-	fmt.Printf("Part 2 test answer: %d\n", part2TestAnswer)
-
 	// get the answer for part 2
-	part2Answer, err := part2(input)
+	part2Answer1, part2Answer2, err := part2(input)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
-	fmt.Printf("Part 2 answer: %d\n", part2Answer)
+	fmt.Printf("Part 2 answer: %d,%d\n", part2Answer1, part2Answer2)
 }
 
 // ================= HELPER FUNCTIONS =================
@@ -212,6 +204,34 @@ func createGrid(input map[int][]int) [][]int {
 	return inputGrid
 }
 
+func flipGrid(inputGrid [][]int) [][]int {
+	newGrid := [][]int{}
+	for i, row := range inputGrid {
+		for j, cell := range row {
+			if i == 0 {
+				newGrid = append(newGrid, []int{cell})
+			} else {
+				newGrid[j] = append(newGrid[j], cell)
+			}
+		}
+	}
+	return newGrid
+}
+
+func rotateGrid(inputGrid [][]int) [][]int {
+	newGrid := [][]int{}
+	for i, row := range slices.Backward(inputGrid) {
+		for j, cell := range row {
+			if i == (len(inputGrid) - 1) {
+				newGrid = append(newGrid, []int{cell})
+			} else {
+				newGrid[j] = append(newGrid[j], cell)
+			}
+		}
+	}
+	return newGrid
+}
+
 // ================= PART 1 =================
 
 // part1 takes the input and uses it to return the part1 answer.
@@ -226,7 +246,44 @@ func part1(input [][]int) (int, error) {
 // ================= PART 2 =================
 
 // part2 takes the input and uses it to return the part2 answer.
-func part2(input [][]int) (int, error) {
+func part2(input [][]int) (int, int, error) {
+	grid := slices.Clone(input)
+	found := false
+	retCol := 0
+	retRow := 0
+	for x := 0; x < 4; x++ {
+		// check if our indicies are correct
+		if grid[30][47] == 1 && grid[59][29] == 2 && grid[35][56] == 3 {
+			found = true
+			break
+		} else {
+			grid = rotateGrid(grid)
+		}
+	}
 
-	return 0, nil
+	if !found {
+		grid = flipGrid(grid)
+		for x := 0; x < 4; x++ {
+			// check if our indicies are correct
+			if grid[30][47] == 1 && grid[59][29] == 2 && grid[35][56] == 3 {
+				found = true
+				break
+			} else {
+				grid = rotateGrid(grid)
+			}
+		}
+	}
+
+	if found {
+		for i, row := range grid {
+			for j, _ := range row {
+				if grid[i][j] == 2026 {
+					retCol = i
+					retRow = j
+				}
+			}
+		}
+	}
+
+	return retRow, retCol, nil
 }
