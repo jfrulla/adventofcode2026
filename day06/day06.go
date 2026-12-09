@@ -11,10 +11,6 @@ import (
 // ================= GLOBALS =================
 
 // ================= STRUCTS & METHODS =================
-type Vertex struct {
-	Id          int
-	Connections []int
-}
 
 // ================= MAIN =================
 // main reads the test and real inputs, then prints the answers for both parts.
@@ -73,7 +69,8 @@ func main() {
 
 // ================= HELPER FUNCTIONS =================
 
-// processInput parses each line
+// processInput parses the manual into an adjacency map, then unfolds it into a grid.
+// Connections are not directional, so each one is stored in both directions.
 func processInput(fileInput []byte) ([][]int, error) {
 	input := map[int][]int{}
 
@@ -106,14 +103,12 @@ func processInput(fileInput []byte) ([][]int, error) {
 				return nil, fmt.Errorf("error parsing connection id %q: %v", conn, err)
 			}
 
-			// if the connection is not already associated with the vertex
-			// then associate it
+			// Add the connection to this vertex once.
 			if !slices.Contains(input[id], connId) {
 				input[id] = append(input[id], connId)
 			}
 
-			// if the connection does not have a vertex entry yet
-			// then create it and add THIS vertex as one of its connections
+			// Add this vertex to the connection's entry. Create the entry if needed.
 			if _, ok := input[connId]; ok {
 				input[connId] = append(input[connId], id)
 			} else {
@@ -124,10 +119,14 @@ func processInput(fileInput []byte) ([][]int, error) {
 	return createGrid(input), nil
 }
 
+// createGrid unfolds the adjacency map into a square grid of light IDs.
+// It builds the top row and left column first, then fills each inner cell
+// from its top and left neighbours.
 func createGrid(input map[int][]int) [][]int {
 	var inputGrid = [][]int{}
 
-	// lets start by finding any corner
+	// A corner has exactly two connections. Put one in the top-left.
+	// Its two neighbours start the top row and the left column.
 	for k, v := range input {
 		if len(v) == 2 {
 			inputGrid = append(inputGrid, []int{k, v[0]})
@@ -136,64 +135,49 @@ func createGrid(input map[int][]int) [][]int {
 		}
 	}
 
-	// fill in our top row
+	// Walk along the top edge until the next corner.
 	for i := 1; ; i++ {
-		//connections of the current element
 		conns := input[inputGrid[0][i]]
 
-		// if we're at a corner, exit the loop
+		// A corner has fewer than three connections.
 		if len(conns) < 3 {
 			break
 		}
 
-		// for each connection in the current element
+		// The next edge cell has fewer than four connections and is not the previous cell.
 		for j := 0; j < len(conns); j++ {
-			// if there are less than 4 connections and it's not
-			// the value of the prior element in the loop
 			if conns[j] != inputGrid[0][i-1] && len(input[conns[j]]) < 4 {
-				//then append to inputGrid's row
 				inputGrid[0] = append(inputGrid[0], conns[j])
 			}
 		}
 	}
 
-	// fill in our left column
+	// Walk down the left edge the same way. Each cell starts a new row.
 	for i := 1; ; i++ {
-		//connections of the current element
 		conns := input[inputGrid[i][0]]
 
-		// if we're at a corner, exit the loop
 		if len(conns) < 3 {
 			break
 		}
 
-		// for each connection in the current element
 		for j := 0; j < len(conns); j++ {
-			// if there are less than 4 connections and it's not
-			// the value of the prior element in the loop
 			if conns[j] != inputGrid[i-1][0] && len(input[conns[j]]) < 4 {
-				//then append to inputGrid's column
 				inputGrid = append(inputGrid, []int{conns[j]})
 			}
 		}
 	}
 
-	// now fill in the remainder of the grid
+	// Fill the inner cells row by row.
 	for col := 1; col < len(inputGrid); col++ {
 		for row := 1; row < len(inputGrid[0]); row++ {
 
-			// for every element get all connections of the element
-			// above and the element to the left of spot we're trying to fill
 			topConns := input[inputGrid[col-1][row]]
 			leftConns := input[inputGrid[col][row-1]]
 
-			// find the intersection of those connections
+			// The top and left neighbours share two connections:
+			// the top-left cell and this cell. Keep this cell.
 			for _, i := range topConns {
 				for _, j := range leftConns {
-
-					// those connections share exactly 2 IDs:
-					// the ID in THIS spot, and the ID of the element
-					// to the topleft.
 					if i == j && i != inputGrid[col-1][row-1] {
 						inputGrid[col] = append(inputGrid[col], i)
 					}
@@ -204,6 +188,7 @@ func createGrid(input map[int][]int) [][]int {
 	return inputGrid
 }
 
+// flipGrid returns the transpose of the grid. Rows become columns.
 func flipGrid(inputGrid [][]int) [][]int {
 	newGrid := [][]int{}
 	for i, row := range inputGrid {
@@ -218,8 +203,10 @@ func flipGrid(inputGrid [][]int) [][]int {
 	return newGrid
 }
 
+// rotateGrid returns the grid rotated 90 degrees clockwise.
 func rotateGrid(inputGrid [][]int) [][]int {
 	newGrid := [][]int{}
+	// The last row becomes the first column.
 	for i, row := range slices.Backward(inputGrid) {
 		for j, cell := range row {
 			if i == (len(inputGrid) - 1) {
@@ -232,12 +219,15 @@ func rotateGrid(inputGrid [][]int) [][]int {
 	return newGrid
 }
 
-// this stupid problem uses relative offsets
-// for grid indicies
+// checkCorrectGridPosition reports whether lights 1, 2, and 3 are in the
+// correct positions relative to each other. It also returns the grid
+// position of light 1.
 func checkCorrectGridPosition(grid [][]int) (bool, int, int) {
 	for i, row := range grid {
 		for j, _ := range row {
 			if grid[i][j] == 1 {
+				// The targets are 1 at 47,30, 2 at 29,59, and 3 at 56,35.
+				// Measure 2 and 3 as offsets from light 1.
 				if (i+29-47) > 0 && (i+56-47) < len(grid) && (j+59-30) < len(row) {
 					if grid[i+29-47][j+59-30] == 2 && grid[i+56-47][j+35-30] == 3 {
 						return true, i, j
@@ -251,7 +241,7 @@ func checkCorrectGridPosition(grid [][]int) (bool, int, int) {
 
 // ================= PART 1 =================
 
-// part1 takes the input and uses it to return the part1 answer.
+// part1 returns the ID of the light in the middle of the grid.
 func part1(input [][]int) (int, error) {
 	lenCol := len(input)
 	lenRow := len(input[0])
@@ -262,7 +252,8 @@ func part1(input [][]int) (int, error) {
 
 // ================= PART 2 =================
 
-// part2 takes the input and uses it to return the part2 answer.
+// part2 orients the grid so that lights 1, 2, and 3 are in their given
+// positions, then returns the coordinates of light 2026.
 func part2(input [][]int) (int, int, error) {
 	grid := slices.Clone(input)
 	found := false
@@ -271,9 +262,8 @@ func part2(input [][]int) (int, int, error) {
 	xOffset := 0
 	yOffset := 0
 
-	// rotate and check, rotate and check
+	// Try each of the four rotations.
 	for x := 0; x < 4; x++ {
-		// check if our indicies are correct
 		found, xOffset, yOffset = checkCorrectGridPosition(grid)
 		if found {
 			break
@@ -282,11 +272,10 @@ func part2(input [][]int) (int, int, error) {
 		}
 	}
 
+	// No match. Flip the grid and try the four rotations again.
 	if !found {
-		// flip it
 		grid = flipGrid(grid)
 
-		// rotate and check, rotate and check
 		for x := 0; x < 4; x++ {
 			found, xOffset, yOffset = checkCorrectGridPosition(grid)
 			if found {
@@ -297,6 +286,7 @@ func part2(input [][]int) (int, int, error) {
 		}
 	}
 
+	// Shift the grid position of light 2026 by the known position of light 1.
 	if found {
 		for i, row := range grid {
 			for j, _ := range row {
