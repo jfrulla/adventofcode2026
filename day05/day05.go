@@ -2,8 +2,8 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -83,21 +83,47 @@ func (o op) Operate(display int) (int, error) {
 
 // ================= MAIN =================
 func main() {
+	// Slurp up the test input
+	testInputFileContents, err := os.ReadFile("testinput")
+	if err != nil {
+		fmt.Printf("Error: %v\n", err)
+		os.Exit(1)
+	}
 	// Slurp up the input file
 	inputFileContents, err := os.ReadFile("input")
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	// process & parse the input file
-	input, err := processInput(inputFileContents)
 	if err != nil {
 		fmt.Printf("Error: %v\n", err)
 		os.Exit(1)
 	}
 
+	// process & parse the test input
+	testInput, err := processInput(testInputFileContents)
+	if err != nil {
+		fmt.Printf("Error: %v\n", err)
+		os.Exit(1)
+	}
+
+	// process & parse the input file
+	input, err := processInput(inputFileContents)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+
+	// get the answer for part 1 test input
+	part1TestAnswer, err := part1(testInput)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Printf("Part 1 test answer: %d\n", part1TestAnswer)
+
 	// get the answer for part 1
-	part1Answer := part1(input)
+	part1Answer, err := part1(input)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
 	fmt.Printf("Part 1 answer: %d\n", part1Answer)
 
 	// get the answer for part 2
@@ -124,15 +150,12 @@ func processInput(fileInput []byte) ([]op, error) {
 
 		for _, operation := range operations {
 			var newOp = op{}
-			if operation == "[bksp]" {
-				newOp.opType = OpBksp
-			} else if operation == "[oct]" {
-				newOp.opType = OpOctal
-			}
-
 			strippedOp := operation[1 : len(operation)-1]
-
-			if strippedOp[0] == '*' {
+			if strippedOp == "bksp" {
+				newOp.opType = OpBksp
+			} else if strippedOp == "oct" {
+				newOp.opType = OpOctal
+			} else if strippedOp[0] == '*' {
 				newOp.opType = OpMultiply
 				newOp.firstOp, err = strconv.Atoi(string(strippedOp[1]))
 				if err != nil {
@@ -169,10 +192,50 @@ func processInput(fileInput []byte) ([]op, error) {
 	return input, nil
 }
 
+func getAllPossibleCombos(length int) [][]int {
+	combos := [][]int{}
+	for i := 0; i < length; i++ {
+		combos = append(combos, []int{i})
+		for j := 0; j < length; j++ {
+			combos = append(combos, []int{i, j})
+			for k := 0; k < length; k++ {
+				combos = append(combos, []int{i, j, k})
+			}
+		}
+	}
+	return combos
+}
+
+func evalCombo(input []op, combo []int) (int, error) {
+	var display = 0
+	var err error
+	for _, val := range combo {
+		display, err = input[val].Operate(display)
+		if err != nil {
+			return 0, fmt.Errorf("error operating on display %q with operator %q: %v", display, input[val], err)
+		}
+	}
+	return display, nil
+}
+
 // ================= PART 1 =================
 
-func part1(input []op) int {
-	return 0
+func part1(input []op) (int, error) {
+	combos := getAllPossibleCombos(len(input))
+	resultSlice := []int{}
+	retVal := 0
+	for _, combo := range combos {
+		result, err := evalCombo(input, combo)
+		if err != nil {
+			return 0, fmt.Errorf("error evaluating combo %q: %v", combo, err)
+		}
+		if !slices.Contains(resultSlice, result) {
+			resultSlice = append(resultSlice, result)
+			retVal += result
+		}
+
+	}
+	return retVal, nil
 }
 
 // ================= PART 2 =================
